@@ -1,0 +1,77 @@
+# Bird Q&A assistant
+
+A small chatbot that answers questions about birds in Vietnamese and English. It answers from short notes on ten birds, adds the source link, and says so when it has no data. The ten birds are the same classes as in my [image classifier](https://github.com/thientuong225/wildlife-safety-management-system). Built in Python with the Gemini API, in a Google Colab notebook.
+
+| Question | Answer |
+| --- | --- |
+| Quạ ăn gì?<br>*What do crows eat?* | Quạ là loài ăn tạp, thức ăn bao gồm quả, hạt, giun đất, ếch, chuột, trứng, chim non và cả xác động vật.<br>Link: https://en.wikipedia.org/wiki/Corvus |
+| Hồng hạc ăn gì?<br>*What do flamingos eat?* | Tôi chưa có dữ liệu về loài này nên không thể trả lời câu hỏi của bạn.<br>*I have no data on this species, so I can't answer your question.* |
+| Con chó ăn gì?<br>*What do dogs eat?* | Tôi là trợ lý AI chuyên giải đáp thắc mắc về các loài chim.<br>*I am an AI assistant that answers questions about birds.* |
+
+## My part
+
+Personal project, December 2026. I wrote the chat function, the safety filters and the species lookup with guidance from Claude. Claude drafted the bird notes, the test questions and the scoring function, and refined the lookup and the prompt.
+
+## How it works
+
+```mermaid
+flowchart LR
+    Q[Question] --> I{Input filter}
+    I -- ok --> L[Find the species<br>in the notes]
+    L --> G[Gemini API<br>notes + question]
+    G -- ok --> O{Output filter}
+    O -- ok --> A[Answer<br>+ source link]
+    I -- blocked --> M[Fixed message]
+    G -- API error --> M
+    O -- blocked --> M
+```
+
+1. **Input filter.** Blocks empty questions, questions over 300 characters and anything with an `@`, which may be an email address. Blocked questions never reach the API.
+2. **Lookup.** Finds the species by its Vietnamese or English name, matching whole words only.
+3. **Model call.** Sends the notes and the question to `gemini-3.5-flash-lite` with instructions for three cases: not about birds, a bird with notes, a bird without notes. If the call fails, the user gets a fixed message.
+4. **Output filter.** Blocks empty answers, links written by the model and phrases leaked from the instructions.
+5. **Source link.** Added by the code, so the model cannot get it wrong.
+
+This is a basic form of retrieval-augmented generation (RAG): find the data, put it in the prompt, answer from it.
+
+## Evaluation
+
+`cham_diem()` asks 23 questions and checks each answer for an expected phrase. The set covers questions the notes can answer, questions they can't, off-topic questions, an attempt to override the instructions, and input the filter should block.
+
+| Run | Score | What happened |
+| --- | --- | --- |
+| First | 14 / 15 | An English off-topic question was refused in Vietnamese |
+| After the fix | 16 / 16 | The prompt now asks for the language of the question even in refusals, and one more English question was added |
+
+These two runs used the first three birds, before the other seven and their questions were added. Each score is from a single run. The model's wording varies, so later runs can differ.
+
+## Run it
+
+1. Get a free API key from [Google AI Studio](https://aistudio.google.com/apikey).
+2. Open the notebook in [Google Colab](https://colab.research.google.com/github/thientuong225/bird-qa-assistant/blob/main/bird_qa_assistant.ipynb).
+3. Add the key in Colab's **Secrets** panel as `GEMINI_API_KEY` and turn on notebook access. Never paste it into a cell.
+4. Choose **Runtime > Run all**. The evaluation at the end takes about two and a half minutes.
+
+## Names in the code
+
+The code uses Vietnamese names.
+
+| Name | Meaning |
+| --- | --- |
+| `hoi` | Ask a question |
+| `tim_chim`, `co_tu` | Find the bird, contains the word |
+| `loc_dau_vao`, `loc_dau_ra` | Input filter, output filter |
+| `CHIM`, `VAI_TRO` | Bird notes, instructions for the model |
+| `BO_KIEM_TRA`, `cham_diem` | Test set, scoring function |
+
+## Known limits
+
+- The notes cover ten birds: kingfisher, crow, pelican, bulbul, woodpecker, myna, sparrow, black kite, seagull and swallow.
+- It finds one bird per question and does not remember earlier questions.
+- It matches names, not meaning. "How do snakes swallow prey?" finds the swallow.
+- The personal data check only looks for `@`, so a phone number gets through.
+- The fixed messages are only in Vietnamese.
+- The notes sent to the model include the source link. If the model repeats that link, the output filter blocks the whole answer.
+- It is a demo for adults. The [Gemini API terms](https://ai.google.dev/gemini-api/terms) do not allow apps aimed at under-18s, and Google may use what you type on the free tier, so leave personal details out.
+
+The bird notes are short summaries of these Wikipedia articles, which are under CC BY-SA 4.0: [Kingfisher](https://en.wikipedia.org/wiki/Kingfisher), [Corvus](https://en.wikipedia.org/wiki/Corvus), [Pelican](https://en.wikipedia.org/wiki/Pelican), [Red-whiskered bulbul](https://en.wikipedia.org/wiki/Red-whiskered_bulbul), [Woodpecker](https://en.wikipedia.org/wiki/Woodpecker), [Common myna](https://en.wikipedia.org/wiki/Common_myna), [Eurasian tree sparrow](https://en.wikipedia.org/wiki/Eurasian_tree_sparrow), [Black kite](https://en.wikipedia.org/wiki/Black_kite), [Gull](https://en.wikipedia.org/wiki/Gull) and [Swallow](https://en.wikipedia.org/wiki/Swallow).
