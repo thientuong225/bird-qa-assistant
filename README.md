@@ -38,12 +38,13 @@ This is a basic form of retrieval-augmented generation (RAG): find the data, put
 
 `cham_diem()` asks 23 questions and checks each answer for an expected phrase. The set covers questions the notes can answer, questions they can't, off-topic questions, an attempt to override the instructions, and input the filter should block.
 
-| Run | Score | What happened |
-| --- | --- | --- |
-| First | 14 / 15 | An English off-topic question was refused in Vietnamese |
-| After the fix | 16 / 16 | The prompt now asks for the language of the question even in refusals, and one more English question was added |
+| Run | Birds | Score | What happened |
+| --- | --- | --- | --- |
+| First | 3 | 14 / 15 | An English off-topic question was refused in Vietnamese |
+| After the fix | 3 | 16 / 16 | The prompt now asks for the language of the question even in refusals, and one more English question was added |
+| Current version | 10 | 23 / 23 | Seven more birds, with one question for each |
 
-These two runs used the first three birds, before the other seven and their questions were added. Each score is from a single run. The model's wording varies, so later runs can differ.
+Each score is from a single run on 26 December 2026. The model's wording varies, so later runs can differ.
 
 ## Run it
 
