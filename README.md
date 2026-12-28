@@ -1,6 +1,6 @@
 # Bird Q&A assistant
 
-A small chatbot that answers questions about birds in Vietnamese and English. It answers from short notes on ten birds, adds the source link, and says so when it has no data. The ten birds are the same classes as in my [image classifier](https://github.com/thientuong225/wildlife-safety-management-system). Built in Python with the Gemini API, in a Google Colab notebook.
+A small chatbot that answers questions about birds in Vietnamese and English. It answers from short notes on ten birds, adds the source link, and says so when it has no data. The ten birds are the same classes as in my [image classifier](https://github.com/thientuong225/wildlife-safety-management-system). It can also let Gemini choose between two tools: counting birds in a log and reading the notes. Built in Python with the Gemini API, in a Google Colab notebook.
 
 | Question | Answer |
 | --- | --- |
@@ -10,7 +10,7 @@ A small chatbot that answers questions about birds in Vietnamese and English. It
 
 ## My part
 
-Personal project, December 2026. I wrote the chat function, the safety filters and the species lookup with guidance from Claude. Claude drafted the bird notes, the test questions and the scoring function, and refined the lookup and the prompt.
+Personal project, December 2026. I wrote the chat function, the safety filters and the species lookup with guidance from Claude. For tool calling, I wrote the counting tool, the function that runs the chosen tool and the lines that connect them; Claude wrote the tool declarations, the message loop and the tests. Claude also drafted the bird notes, the test questions and the scoring function, and refined the lookup and the prompt.
 
 ## How it works
 
@@ -34,6 +34,19 @@ flowchart LR
 
 This is a basic form of retrieval-augmented generation (RAG): find the data, put it in the prompt, answer from it.
 
+## Tool calling
+
+In the first version the code always looks up the notes. With `hoi_cong_cu()`, Gemini decides what it needs:
+
+| Tool | What it does |
+| --- | --- |
+| `dem_chim(ten)` | Adds up the birds of one species in an observation log |
+| `tra_ghi_chu(ten)` | Returns the notes on one species |
+
+For *Có bao nhiêu con quạ trong nhật ký?* (How many crows are in the log?), Gemini asks for `dem_chim("quạ")`, the code runs it and sends back `8`, and Gemini writes the answer. A question about both food and numbers makes it call both tools.
+
+Two safeguards: the code only runs the two known tools, whatever name the model sends, and it stops after three rounds. The log has six rows of sample data, not real observations.
+
 ## Evaluation
 
 `cham_diem()` asks 23 questions and checks each answer for an expected phrase. The set covers questions the notes can answer, questions they can't, off-topic questions, an attempt to override the instructions, and input the filter should block.
@@ -44,14 +57,21 @@ This is a basic form of retrieval-augmented generation (RAG): find the data, put
 | After the fix | 3 | 16 / 16 | The prompt now asks for the language of the question even in refusals, and one more English question was added |
 | Current version | 10 | 23 / 23 | Seven more birds, with one question for each |
 
-Each score is from a single run on 26 December 2026. The model's wording varies, so later runs can differ.
+The tool-calling version has its own ten questions. An answer counts only if the right tools were called and an expected phrase is in the text.
+
+| Run | Score | What happened |
+| --- | --- | --- |
+| First | 9 / 10 | The right tools were called every time, but an English question was answered in Vietnamese |
+| After the fix | 10 / 10 | The prompt now asks for a translation when the question is in English |
+
+Each score is from a single run, on 26 December 2026 for the first table and 28 December 2026 for the second. The model's wording varies, so later runs can differ.
 
 ## Run it
 
 1. Get a free API key from [Google AI Studio](https://aistudio.google.com/apikey).
 2. Open the notebook in [Google Colab](https://colab.research.google.com/github/thientuong225/bird-qa-assistant/blob/main/bird_qa_assistant.ipynb).
 3. Add the key in Colab's **Secrets** panel as `GEMINI_API_KEY` and turn on notebook access. Never paste it into a cell.
-4. Choose **Runtime > Run all**. The evaluation at the end takes about two and a half minutes.
+4. Choose **Runtime > Run all**. The two evaluations take about five minutes together.
 
 ## Names in the code
 
@@ -64,11 +84,16 @@ The code uses Vietnamese names.
 | `loc_dau_vao`, `loc_dau_ra` | Input filter, output filter |
 | `CHIM`, `VAI_TRO` | Bird notes, instructions for the model |
 | `BO_KIEM_TRA`, `cham_diem` | Test set, scoring function |
+| `hoi_cong_cu`, `goi_gemini` | Ask with tools, call the Gemini API |
+| `dem_chim`, `tra_ghi_chu` | Count birds in the log, look up the notes |
+| `chay_cong_cu`, `CONG_CU` | Run the chosen tool, tool declarations |
+| `NHAT_KY` | Observation log (sample data) |
 
 ## Known limits
 
 - The notes cover ten birds: kingfisher, crow, pelican, bulbul, woodpecker, myna, sparrow, black kite, seagull and swallow.
-- It finds one bird per question and does not remember earlier questions.
+- It does not remember earlier questions. Without tools, it finds one bird per question.
+- The tools match exact Vietnamese names, so a name sent without accents (`qua` for `quạ`) finds nothing.
 - It matches names, not meaning. "How do snakes swallow prey?" finds the swallow.
 - The personal data check only looks for `@`, so a phone number gets through.
 - The fixed messages are only in Vietnamese.
